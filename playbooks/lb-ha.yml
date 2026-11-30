@@ -1,0 +1,66 @@
+---
+- name: Configure HAProxy and Keepalived on Raspberry Pi K3s servers
+  hosts: server
+  become: true
+  gather_facts: true
+  serial: 1
+  tasks:
+    - name: Install HAProxy and Keepalived
+      ansible.builtin.apt:
+        name:
+          - haproxy
+          - keepalived
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Write HAProxy configuration
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/haproxy.cfg.j2"
+        dest: /etc/haproxy/haproxy.cfg
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/sbin/haproxy -c -f %s
+      notify: Restart HAProxy
+
+    - name: Restart HAProxy if configuration changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ensure HAProxy is enabled and running
+      ansible.builtin.systemd:
+        name: haproxy
+        state: started
+        enabled: true
+
+    - name: Write Keepalived configuration
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/keepalived.conf.j2"
+        dest: /etc/keepalived/keepalived.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/sbin/keepalived -t -f %s
+      notify: Restart Keepalived
+
+    - name: Restart Keepalived if configuration changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ensure Keepalived is enabled and running
+      ansible.builtin.systemd:
+        name: keepalived
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart HAProxy
+      ansible.builtin.systemd:
+        name: haproxy
+        state: restarted
+        enabled: true
+
+    - name: Restart Keepalived
+      ansible.builtin.systemd:
+        name: keepalived
+        state: restarted
+        enabled: true
