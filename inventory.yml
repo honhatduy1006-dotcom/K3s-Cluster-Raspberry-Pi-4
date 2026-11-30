@@ -1,0 +1,53 @@
+---
+# K3s HA on five Raspberry Pi 4B nodes (Raspberry Pi OS Lite 64-bit).
+# Ethernet: eth0; VIP: 192.168.1.240/24; API frontend: VIP:6444.
+# Keep host order: first server is the initial etcd cluster-init node.
+k3s_cluster:
+  children:
+    server:
+      hosts:
+        nhom15s1:
+          ansible_host: 192.168.1.50
+          ansible_user: server01
+          keepalived_priority: 150
+        nhom15s2:
+          ansible_host: 192.168.1.55
+          ansible_user: server02
+          keepalived_priority: 140
+        nhom15s3:
+          ansible_host: 192.168.1.60
+          ansible_user: server03
+          keepalived_priority: 130
+    agent:
+      hosts:
+        nhom15a1:
+          ansible_host: 192.168.1.65
+          ansible_user: agent01
+        nhom15a2:
+          ansible_host: 192.168.1.70
+          ansible_user: agent02
+  vars:
+    ansible_port: 22
+    ansible_become: true
+    k3s_version: "v1.31.12+k3s1"
+    api_endpoint: "192.168.1.240"
+    api_port: 6444
+    # Omit token; k3s-ansible generates/propagates a token for NEW installations.
+    # Do NOT rerun the K3s install playbook on an existing cluster without
+    # reconciling versions, datastore membership, config, and taking backups.
+    k3s_server_config_mode: "0600"
+    server_config_yaml: |
+      flannel-iface: eth0
+      write-kubeconfig-mode: "0600"
+      etcd-snapshot-schedule-cron: "0 */6 * * *"
+      etcd-snapshot-retention: 5
+    agent_config_yaml: |
+      flannel-iface: eth0
+
+    # Variables for the independent HAProxy + Keepalived Ansible playbook.
+    k3s_iface: eth0
+    k3s_vip: "192.168.1.240"
+    k3s_vip_prefix: 24
+    haproxy_listen_port: 6444
+    k3s_backend_api_port: 6443
+    keepalived_router_id: 51
