@@ -1,0 +1,24 @@
+# Managed by Ansible. Do not edit by hand.
+global
+    log /dev/log local0
+    maxconn 2048
+
+defaults
+    log global
+    mode tcp
+    option tcplog
+    timeout connect 5s
+    timeout client  1m
+    timeout server  1m
+
+frontend k3s_api_frontend
+    bind *:{{ haproxy_listen_port }}
+    default_backend k3s_api_backend
+
+backend k3s_api_backend
+    balance roundrobin
+    option tcp-check
+    default-server inter 2s fall 3 rise 2
+{% for node in groups['server'] %}
+    server {{ node }} {{ hostvars[node].ansible_host }}:{{ k3s_backend_api_port }} check
+{% endfor %}
